@@ -74,13 +74,35 @@ class Uav:
 
     # extra logic idk
 
+
     def add_mission_waypoints(self, wp_list: list[list[float]]) -> bool:
-        """Expected wp_list format:
-        [ [lat, long, alt] ]
         """
-        for i in range(len(wp_list)):
-            lat, long, alt = wp_list[i]
-            self.wp_loader.add(self.nav.nav_waypoint(lat, long, alt))
+        Expected format:
+        [[latitude, longitude, altitude], ...]
+        """
+        for i, point in enumerate(wp_list):
+            if len(point) != 3:
+                raise ValueError(f"Invalid waypoint at index {i}: {point}")
+
+            lat, lon, alt = map(float, point)
+
+            if not (
+                -90 <= lat <= 90
+                and -180 <= lon <= 180
+            ):
+                raise ValueError(f"Invalid GPS coordinates: {point}")
+
+            wp = self.nav.nav_waypoint(lat, lon, alt)
+            self.wp_loader.add(wp)
+
+            print(
+                f"[UAV] Added WP #{self.wp_loader.count() - 1}: "
+                f"lat={lat:.8f}, lon={lon:.8f}, alt={alt:.2f}",
+                flush=True,
+            )
+
+        return True
+
             
     def add_mission_item(self, command, lat=None, lon=None, alt=None, param1=None, param2=None):
         """
@@ -118,5 +140,24 @@ class Uav:
         self.takeoff_sequence()
 
     def end_mission_logic(self):
+        # Add landing waypoint
         self.landingSequence()
+
+        # Print the complete mission before uploading
+        print("\n========== FINAL MISSION ==========")
+        print("Total waypoints:", self.wp_loader.count())
+
+        for i in range(self.wp_loader.count()):
+            wp = self.wp_loader.wp(i)
+
+            print(
+                f"WP {i}: CMD={wp.command}, "
+                f"LAT={wp.x:.8f}, "
+                f"LON={wp.y:.8f}, "
+                f"ALT={wp.z:.2f}"
+            )
+
+        print("===================================\n")
+
+        # Upload the complete mission
         self.messages.upload_mission()

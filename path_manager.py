@@ -186,7 +186,7 @@ class PathManager:
             "drop_close_delay": 2,
             "obs_safe_dist": 5,
             "bank_angle": 40,
-            "obs_raduies": 5
+            "obs_radius": 5
         }
     
     def save_config(self, config: Dict, config_file: str = "data.json") -> bool:

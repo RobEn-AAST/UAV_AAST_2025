@@ -68,32 +68,70 @@ def choose_mission(mission_index=None):
 
 
 
-def return_wp_list(*config_data)->list:
-        results=[]
-        for file in config_data: 
-            wp_list=[]
-            try:
-                    with open(file, mode='r') as f:
-                        csv_reader = csv.reader(f)
 
-                        # Convert CSV content to a list of lines
-                        lines = list(csv_reader)
+def return_wp_list(*config_files) -> tuple:
+    results = []
 
-                        # Iterate over the rows, skipping the header
-                        for i, row in enumerate(lines[1:]):
-                            try:
-                                # Ensure the row is processed correctly
-                                row = ' '.join(row).split()
-                                lat, long, alt = float(row[0]), float(row[1]), float(row[2])
-                                wp_list.append([lat, long, alt])
-                            except ValueError as ve:
-                                print(f"Skipping malformed row at line {i + 2}: {row} (Error: {ve})")
-                    results.append(wp_list)
-            except FileNotFoundError:
-                    print(f"CSV file '{config_data}' not found.")
-                    return
-            except Exception as e:
-                    print(f"An error occurred while reading the CSV file: {e}")
-                    return
-        return (*results[:5],)            
+    for file in config_files:
+        wp_list = []
 
+        try:
+            with open(file, mode="r", newline="", encoding="utf-8-sig") as f:
+                csv_reader = csv.DictReader(f)
+
+                if not csv_reader.fieldnames:
+                    raise ValueError(f"Missing CSV header in {file}")
+
+                # Normalize column names
+                columns = {
+                    name.strip().lower(): name
+                    for name in csv_reader.fieldnames
+                }
+
+                required = ["lat", "lon", "alt"]
+
+                missing = [
+                    col for col in required
+                    if col not in columns
+                ]
+
+                if missing:
+                    raise ValueError(
+                        f"Missing columns {missing} in {file}. "
+                        f"Found: {csv_reader.fieldnames}"
+                    )
+
+                for line_number, row in enumerate(csv_reader, start=2):
+                    try:
+                        # Skip Mission Planner home row (seq=0, current=1)
+                        if (
+                            "seq" in columns
+                            and "current" in columns
+                            and int(float(row[columns["seq"]])) == 0
+                            and int(float(row[columns["current"]])) == 1
+                        ):
+                            continue
+
+                        lat = float(row[columns["lat"]])
+                        lon = float(row[columns["lon"]])
+                        alt = float(row[columns["alt"]])
+
+                        wp_list.append([lat, lon, alt])
+
+                    except (ValueError, TypeError, KeyError) as e:
+                        print(
+                            f"Skipping malformed row {line_number} "
+                            f"in {file}: {e}"
+                        )
+
+            results.append(wp_list)
+
+        except FileNotFoundError:
+            print(f"CSV file not found: {file}")
+            return None
+
+        except Exception as e:
+            print(f"Error reading {file}: {e}")
+            return None
+
+    return tuple(results[:5])
